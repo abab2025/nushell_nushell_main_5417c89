@@ -18,7 +18,7 @@ impl Command for SysHost {
             .input_output_types(vec![(Type::Nothing, Type::record())])
     }
 
-    fn usage(&self) -> &str {
+    fn description(&self) -> &str {
         "View information about the system host."
     }
 
@@ -32,7 +32,7 @@ impl Command for SysHost {
         Ok(host(call.head).into_pipeline_data())
     }
 
-    fn examples(&self) -> Vec<Example> {
+    fn examples(&self) -> Vec<Example<'_>> {
         vec![Example {
             description: "Show info about the system host",
             example: "sys host",

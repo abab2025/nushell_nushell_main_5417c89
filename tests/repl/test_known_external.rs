@@ -1,4 +1,4 @@
-use crate::repl::tests::{fail_test, run_test, run_test_contains, TestResult};
+use crate::repl::tests::{TestResult, fail_test, run_test, run_test_contains};
 use std::process::Command;
 
 // cargo version prints a string of the form:
@@ -135,5 +135,41 @@ fn known_external_aliased_subcommand_from_module() -> TestResult {
             cc -h
         "#,
         String::from_utf8(output.stdout)?.trim(),
+    )
+}
+
+#[test]
+fn known_external_arg_expansion() -> TestResult {
+    run_test(
+        r#"
+            extern echo [];
+            echo ~/foo
+        "#,
+        &dirs::home_dir()
+            .expect("can't find home dir")
+            .join("foo")
+            .to_string_lossy(),
+    )
+}
+
+#[test]
+fn known_external_arg_quoted_no_expand() -> TestResult {
+    run_test(
+        r#"
+            extern echo [];
+            echo "~/foo"
+        "#,
+        "~/foo",
+    )
+}
+
+#[test]
+fn known_external_arg_internally_quoted_options() -> TestResult {
+    run_test(
+        r#"
+            extern echo [];
+            echo --option="test"
+        "#,
+        "--option=test",
     )
 }

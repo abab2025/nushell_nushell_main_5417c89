@@ -2,8 +2,8 @@ use super::ViewCommand;
 use crate::views::{TryView, ViewConfig};
 use anyhow::Result;
 use nu_protocol::{
-    engine::{EngineState, Stack},
     Value,
+    engine::{EngineState, Stack},
 };
 
 #[derive(Debug, Default, Clone)]
@@ -28,7 +28,7 @@ impl ViewCommand for TryCmd {
         Self::NAME
     }
 
-    fn usage(&self) -> &'static str {
+    fn description(&self) -> &'static str {
         ""
     }
 

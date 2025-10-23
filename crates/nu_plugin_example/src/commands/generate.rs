@@ -16,17 +16,17 @@ impl PluginCommand for Generate {
         "example generate"
     }
 
-    fn usage(&self) -> &str {
+    fn description(&self) -> &str {
         "Example execution of a closure to produce a stream"
     }
 
-    fn extra_usage(&self) -> &str {
+    fn extra_description(&self) -> &str {
         "See the builtin `generate` command"
     }
 
     fn signature(&self) -> Signature {
         Signature::build(self.name())
-            .input_output_type(Type::Nothing, Type::ListStream)
+            .input_output_type(Type::Nothing, Type::list(Type::Any))
             .required(
                 "initial",
                 SyntaxShape::Any,
@@ -40,7 +40,7 @@ impl PluginCommand for Generate {
             .category(Category::Experimental)
     }
 
-    fn examples(&self) -> Vec<Example> {
+    fn examples(&self) -> Vec<Example<'_>> {
         vec![Example {
             example: "example generate 0 { |i| if $i <= 10 { {out: $i, next: ($i + 2)} } }",
             description: "Generate a sequence of numbers",

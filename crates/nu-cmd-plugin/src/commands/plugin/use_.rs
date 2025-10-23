@@ -9,7 +9,7 @@ impl Command for PluginUse {
         "plugin use"
     }
 
-    fn usage(&self) -> &str {
+    fn description(&self) -> &str {
         "Load a plugin from the plugin registry file into scope."
     }
 
@@ -25,12 +25,12 @@ impl Command for PluginUse {
             .required(
                 "name",
                 SyntaxShape::String,
-                "The name, or filename, of the plugin to load",
+                "The name, or filename, of the plugin to load.",
             )
             .category(Category::Plugin)
     }
 
-    fn extra_usage(&self) -> &str {
+    fn extra_description(&self) -> &str {
         r#"
 This command is a parser keyword. For details, check:
   https://www.nushell.sh/book/thinking_in_nu.html
@@ -67,7 +67,7 @@ it was already previously registered with `plugin add`.
         Ok(PipelineData::empty())
     }
 
-    fn examples(&self) -> Vec<Example> {
+    fn examples(&self) -> Vec<Example<'_>> {
         vec![
             Example {
                 description: "Load the commands for the `query` plugin from $nu.plugin-path",
@@ -80,8 +80,7 @@ it was already previously registered with `plugin add`.
                 result: None,
             },
             Example {
-                description:
-                    "Load the commands for the `query` plugin from a custom plugin registry file",
+                description: "Load the commands for the `query` plugin from a custom plugin registry file",
                 example: r#"plugin use --plugin-config local-plugins.msgpackz query"#,
                 result: None,
             },

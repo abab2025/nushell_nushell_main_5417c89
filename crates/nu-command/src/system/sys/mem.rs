@@ -16,7 +16,7 @@ impl Command for SysMem {
             .input_output_types(vec![(Type::Nothing, Type::record())])
     }
 
-    fn usage(&self) -> &str {
+    fn description(&self) -> &str {
         "View information about the system memory."
     }
 
@@ -30,7 +30,7 @@ impl Command for SysMem {
         Ok(mem(call.head).into_pipeline_data())
     }
 
-    fn examples(&self) -> Vec<Example> {
+    fn examples(&self) -> Vec<Example<'_>> {
         vec![Example {
             description: "Show info about the system memory",
             example: "sys mem",
