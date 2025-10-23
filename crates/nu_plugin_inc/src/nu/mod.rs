@@ -1,6 +1,6 @@
-use crate::{inc::SemVerAction, Inc};
+use crate::{Inc, inc::SemVerAction};
 use nu_plugin::{EngineInterface, EvaluatedCall, Plugin, PluginCommand, SimplePluginCommand};
-use nu_protocol::{ast::CellPath, LabeledError, Signature, SyntaxShape, Value};
+use nu_protocol::{LabeledError, Signature, SyntaxShape, Value, ast::CellPath};
 
 pub struct IncPlugin;
 
@@ -21,7 +21,7 @@ impl SimplePluginCommand for Inc {
         "inc"
     }
 
-    fn usage(&self) -> &str {
+    fn description(&self) -> &str {
         "Increment a value or version. Optionally use the column of a table."
     }
 

@@ -1,7 +1,9 @@
 use crate::{ShellError, Span};
+use nu_glob::Interruptible;
+use serde::{Deserialize, Serialize};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Arc,
+    atomic::{AtomicBool, Ordering},
 };
 
 /// Used to check for signals to suspend or terminate the execution of Nushell code.
@@ -42,17 +44,24 @@ impl Signals {
     ///
     /// Otherwise, returns `Ok`.
     #[inline]
-    pub fn check(&self, span: Span) -> Result<(), ShellError> {
+    pub fn check(&self, span: &Span) -> Result<(), ShellError> {
         #[inline]
         #[cold]
-        fn interrupt_error(span: Span) -> Result<(), ShellError> {
-            Err(ShellError::Interrupted { span })
+        fn interrupt_error(span: &Span) -> Result<(), ShellError> {
+            Err(ShellError::Interrupted { span: *span })
         }
 
         if self.interrupted() {
             interrupt_error(span)
         } else {
             Ok(())
+        }
+    }
+
+    /// Triggers an interrupt.
+    pub fn trigger(&self) {
+        if let Some(signals) = &self.signals {
+            signals.store(true, Ordering::Relaxed);
         }
     }
 
@@ -68,9 +77,24 @@ impl Signals {
         self.signals.is_none()
     }
 
-    pub(crate) fn reset(&self) {
+    pub fn reset(&self) {
         if let Some(signals) = &self.signals {
             signals.store(false, Ordering::Relaxed);
         }
     }
+}
+
+impl Interruptible for Signals {
+    #[inline]
+    fn interrupted(&self) -> bool {
+        self.interrupted()
+    }
+}
+
+/// The types of things that can be signaled. It's anticipated this will change as we learn more
+/// about how we'd like signals to be handled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SignalAction {
+    Interrupt,
+    Reset,
 }

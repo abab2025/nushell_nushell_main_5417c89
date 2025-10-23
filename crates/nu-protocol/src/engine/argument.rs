@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::{ast::Expression, ir::DataSlice, Span, Value};
+use crate::{Span, Value, ast::Expression, ir::DataSlice};
 
 /// Represents a fully evaluated argument to a call.
 #[derive(Debug, Clone)]
@@ -71,7 +71,7 @@ impl Argument {
 }
 
 /// Stores the argument context for calls in IR evaluation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ArgumentStack {
     arguments: Vec<Argument>,
 }
