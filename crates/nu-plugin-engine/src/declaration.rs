@@ -1,6 +1,6 @@
 use nu_engine::{command_prelude::*, get_eval_expression};
 use nu_plugin_protocol::{CallInfo, EvaluatedCall};
-use nu_protocol::{engine::CommandType, PluginIdentity, PluginSignature};
+use nu_protocol::{PluginIdentity, PluginSignature, engine::CommandType};
 use std::sync::Arc;
 
 use crate::{GetPlugin, PluginExecutionCommandContext, PluginSource};
@@ -32,12 +32,12 @@ impl Command for PluginDeclaration {
         self.signature.sig.clone()
     }
 
-    fn usage(&self) -> &str {
-        self.signature.sig.usage.as_str()
+    fn description(&self) -> &str {
+        self.signature.sig.description.as_str()
     }
 
-    fn extra_usage(&self) -> &str {
-        self.signature.sig.extra_usage.as_str()
+    fn extra_description(&self) -> &str {
+        self.signature.sig.extra_description.as_str()
     }
 
     fn search_terms(&self) -> Vec<&str> {
@@ -49,7 +49,7 @@ impl Command for PluginDeclaration {
             .collect()
     }
 
-    fn examples(&self) -> Vec<Example> {
+    fn examples(&self) -> Vec<Example<'_>> {
         let mut res = vec![];
         for e in self.signature.examples.iter() {
             res.push(Example {

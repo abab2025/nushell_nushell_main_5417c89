@@ -7,13 +7,13 @@ pub use conversion::{Column, ColumnMap};
 pub use operations::Axis;
 
 use indexmap::map::IndexMap;
-use nu_protocol::{did_you_mean, PipelineData, Record, ShellError, Span, Value};
-use polars::{
-    chunked_array::ops::SortMultipleOptions,
-    prelude::{DataFrame, DataType, IntoLazy, PolarsObject, Series},
+use nu_protocol::{PipelineData, Record, ShellError, Span, Value, did_you_mean};
+use polars::prelude::{
+    Column as PolarsColumn, DataFrame, DataType, IntoLazy, PolarsObject, Series,
 };
-use polars_plan::prelude::{lit, Expr, Null};
+use polars_plan::prelude::{Expr, Null, lit};
 use polars_utils::total_ord::{TotalEq, TotalHash};
+use std::fmt;
 use std::{
     cmp::Ordering,
     collections::HashSet,
@@ -28,8 +28,8 @@ use crate::{Cacheable, PolarsPlugin};
 pub use self::custom_value::NuDataFrameCustomValue;
 
 use super::{
-    cant_convert_err, nu_schema::NuSchema, utils::DEFAULT_ROWS, CustomValueSupport, NuLazyFrame,
-    PolarsPluginObject, PolarsPluginType,
+    CustomValueSupport, NuLazyFrame, PolarsPluginObject, PolarsPluginType, cant_convert_err,
+    nu_schema::NuSchema, utils::DEFAULT_ROWS,
 };
 
 // DataFrameValue is an encapsulation of Nushell Value that can be used
@@ -71,7 +71,7 @@ impl Default for DataFrameValue {
 
 impl PartialEq for DataFrameValue {
     fn eq(&self, other: &Self) -> bool {
-        self.0.partial_cmp(&other.0).map_or(false, Ordering::is_eq)
+        self.0.partial_cmp(&other.0).is_some_and(Ordering::is_eq)
     }
 }
 impl Eq for DataFrameValue {}
@@ -119,6 +119,12 @@ impl From<DataFrame> for NuDataFrame {
     }
 }
 
+impl fmt::Display for NuDataFrame {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.df)
+    }
+}
+
 impl NuDataFrame {
     pub fn new(from_lazy: bool, df: DataFrame) -> Self {
         let id = Uuid::new_v4();
@@ -138,7 +144,7 @@ impl NuDataFrame {
     }
 
     pub fn try_from_series(series: Series, span: Span) -> Result<Self, ShellError> {
-        match DataFrame::new(vec![series]) {
+        match DataFrame::new(vec![series.into()]) {
             Ok(dataframe) => Ok(NuDataFrame::new(false, dataframe)),
             Err(e) => Err(ShellError::GenericError {
                 error: "Error creating dataframe".into(),
@@ -184,7 +190,7 @@ impl NuDataFrame {
                 )?,
                 _ => {
                     let key = "0".to_string();
-                    conversion::insert_value(value, key, &mut column_values, &maybe_schema)?
+                    conversion::insert_value(value, key.into(), &mut column_values, &maybe_schema)?
                 }
             }
         }
@@ -194,13 +200,16 @@ impl NuDataFrame {
     }
 
     pub fn try_from_series_vec(columns: Vec<Series>, span: Span) -> Result<Self, ShellError> {
-        let dataframe = DataFrame::new(columns).map_err(|e| ShellError::GenericError {
-            error: "Error creating dataframe".into(),
-            msg: format!("Unable to create DataFrame: {e}"),
-            span: Some(span),
-            help: None,
-            inner: vec![],
-        })?;
+        let columns_converted: Vec<PolarsColumn> = columns.into_iter().map(Into::into).collect();
+
+        let dataframe =
+            DataFrame::new(columns_converted).map_err(|e| ShellError::GenericError {
+                error: "Error creating dataframe".into(),
+                msg: format!("Unable to create DataFrame: {e}"),
+                span: Some(span),
+                help: None,
+                inner: vec![],
+            })?;
 
         Ok(Self::new(false, dataframe))
     }
@@ -212,7 +221,7 @@ impl NuDataFrame {
         let mut column_values: ColumnMap = IndexMap::new();
 
         for column in columns {
-            let name = column.name().to_string();
+            let name = column.name().clone();
             for value in column {
                 conversion::insert_value(value, name.clone(), &mut column_values, &maybe_schema)?;
             }
@@ -298,16 +307,17 @@ impl NuDataFrame {
             .df
             .get_columns()
             .first()
-            .expect("We have already checked that the width is 1");
+            .expect("We have already checked that the width is 1")
+            .as_materialized_series();
 
         Ok(series.clone())
     }
 
     pub fn get_value(&self, row: usize, span: Span) -> Result<Value, ShellError> {
         let series = self.as_series(span)?;
-        let column = conversion::create_column(&series, row, row + 1, span)?;
+        let column = conversion::create_column_from_series(&series, row, row + 1, span)?;
 
-        if column.len() == 0 {
+        if column.is_empty() {
             Err(ShellError::AccessEmptyContent { span })
         } else {
             let value = column
@@ -429,84 +439,18 @@ impl NuDataFrame {
 
     // Dataframes are considered equal if they have the same shape, column name and values
     pub fn is_equal(&self, other: &Self) -> Option<Ordering> {
-        if self.as_ref().width() == 0 {
-            // checking for empty dataframe
-            return None;
+        let polars_self = self.to_polars();
+        let polars_other = other.to_polars();
+
+        if polars_self == polars_other {
+            Some(Ordering::Equal)
+        } else {
+            None
         }
-
-        if self.as_ref().get_column_names() != other.as_ref().get_column_names() {
-            // checking both dataframes share the same names
-            return None;
-        }
-
-        if self.as_ref().height() != other.as_ref().height() {
-            // checking both dataframes have the same row size
-            return None;
-        }
-
-        // sorting dataframe by the first column
-        let column_names = self.as_ref().get_column_names();
-        let first_col = column_names
-            .first()
-            .expect("already checked that dataframe is different than 0");
-
-        // if unable to sort, then unable to compare
-        let lhs = match self
-            .as_ref()
-            .sort(vec![*first_col], SortMultipleOptions::default())
-        {
-            Ok(df) => df,
-            Err(_) => return None,
-        };
-
-        let rhs = match other
-            .as_ref()
-            .sort(vec![*first_col], SortMultipleOptions::default())
-        {
-            Ok(df) => df,
-            Err(_) => return None,
-        };
-
-        for name in self.as_ref().get_column_names() {
-            let self_series = lhs.column(name).expect("name from dataframe names");
-
-            let other_series = rhs
-                .column(name)
-                .expect("already checked that name in other");
-
-            // Casting needed to compare other numeric types with nushell numeric type.
-            // In nushell we only have i64 integer numeric types and any array created
-            // with nushell untagged primitives will be of type i64
-            let self_series = match self_series.dtype() {
-                DataType::UInt32 | DataType::Int32 if *other_series.dtype() == DataType::Int64 => {
-                    match self_series.cast(&DataType::Int64) {
-                        Ok(series) => series,
-                        Err(_) => return None,
-                    }
-                }
-                _ => self_series.clone(),
-            };
-
-            let other_series = match other_series.dtype() {
-                DataType::UInt32 | DataType::Int32 if *self_series.dtype() == DataType::Int64 => {
-                    match other_series.cast(&DataType::Int64) {
-                        Ok(series) => series,
-                        Err(_) => return None,
-                    }
-                }
-                _ => other_series.clone(),
-            };
-
-            if !self_series.equals(&other_series) {
-                return None;
-            }
-        }
-
-        Some(Ordering::Equal)
     }
 
     pub fn schema(&self) -> NuSchema {
-        NuSchema::new(self.df.schema())
+        NuSchema::new(Arc::clone(self.df.schema()))
     }
 
     /// This differs from try_from_value as it will attempt to coerce the type into a NuDataFrame.
@@ -562,10 +506,9 @@ fn add_missing_columns(
             })
             .collect();
 
-        // todo - fix
         let missing_exprs: Vec<Expr> = missing
             .iter()
-            .map(|(name, dtype)| lit(Null {}).cast((*dtype).to_owned()).alias(name))
+            .map(|(name, dtype)| lit(Null {}).cast((*dtype).to_owned()).alias(*name))
             .collect();
 
         let df = if !missing.is_empty() {

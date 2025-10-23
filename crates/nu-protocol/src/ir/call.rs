@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use crate::{
+    DeclId, ShellError, Span, Spanned, Value,
     ast::Expression,
     engine::{self, Argument, Stack},
-    DeclId, ShellError, Span, Spanned, Value,
 };
 
 use super::DataSlice;
@@ -187,11 +187,12 @@ impl Call {
             if spread {
                 match rest_val {
                     Value::List { vals, .. } => acc.extend(vals.iter().cloned()),
+                    Value::Nothing { .. } => (),
                     Value::Error { error, .. } => return Err(ShellError::clone(error)),
                     _ => {
                         return Err(ShellError::CannotSpreadAsList {
                             span: rest_val.span(),
-                        })
+                        });
                     }
                 }
             } else {
@@ -239,7 +240,7 @@ impl CallBuilder {
         }
         self.inner.args_len += 1;
         if let Some(span) = argument.span() {
-            self.inner.span = self.inner.span.append(span);
+            self.inner.span = self.inner.span.merge(span);
         }
         stack.arguments.push(argument);
         self
