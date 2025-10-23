@@ -22,7 +22,7 @@
 //!         "lowercase"
 //!     }
 //!
-//!     fn usage(&self) -> &str {
+//!     fn description(&self) -> &str {
 //!         "Convert each string in a stream to lowercase"
 //!     }
 //!
@@ -33,7 +33,7 @@
 //!         )
 //!     }
 //!
-//!     fn examples(&self) -> Vec<Example> {
+//!     fn examples(&self) -> Vec<Example<'_>> {
 //!         vec![Example {
 //!             example: r#"[Hello wORLD] | lowercase"#,
 //!             description: "Lowercase a list of strings",

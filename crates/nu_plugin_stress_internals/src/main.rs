@@ -5,10 +5,10 @@ use std::{
 };
 
 use interprocess::local_socket::{
-    self, traits::Stream, GenericFilePath, GenericNamespaced, ToFsName, ToNsName,
+    self, GenericFilePath, GenericNamespaced, ToFsName, ToNsName, traits::Stream,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Debug)]
 struct Options {
@@ -178,7 +178,7 @@ fn handle_message(
                             id,
                             {
                                 "PipelineData": {
-                                    "Value": return_value
+                                    "Value": [return_value, null]
                                 }
                             }
                         ]
@@ -201,8 +201,8 @@ fn signatures() -> Vec<Value> {
     vec![json!({
         "sig": {
             "name": "stress_internals",
-            "usage": "Used to test behavior of plugin protocol",
-            "extra_usage": "",
+            "description": "Used to test behavior of plugin protocol",
+            "extra_description": "",
             "search_terms": [],
             "required_positional": [],
             "optional_positional": [],
