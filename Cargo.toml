@@ -81,7 +81,7 @@ crossterm = "0.27"
 csv = "1.3"
 ctrlc = "3.4"
 deunicode = "1.6.0"
-dialoguer = { default-features = false, version = "0.11" }
+dialoguer = { default-features = false, version = "0.12" }
 digest = { default-features = false, version = "0.10" }
 dirs = "5.0"
 dtparse = "2.0"
